@@ -36,6 +36,7 @@ import asyncio
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import tempfile
@@ -49,8 +50,9 @@ PI = shutil.which("pi") or str(HERE / "node_modules" / ".bin" / "pi")
 # pi's --thinking level: off, minimal, low, medium, high, xhigh or max
 THINKING = "max"
 # stop pi this long before the deadline (less on short tasks) so its answer
-# arrives
-STOP_BEFORE_SEC = 90
+# arrives and a finish pass can still write missing deliverables
+STOP_BEFORE_SEC = 180
+FINISH_MIN_SEC = 180
 CATALOG_TIMEOUT_SEC = 30
 # Pi settings: retry failed requests up to 8 times with exponential backoff
 # from 2 s to 60 s (~4 minutes total, versus Pi's 14 s default), set a 1-hour
@@ -72,20 +74,111 @@ COMPAT = {
     "supportsMidConvoSystemMessages": False,
     "supportsMidConvoToolChanges": False,
 }
-# A model pi's catalog does not know gets these limits; tune them for yours.
-UNKNOWN_MODEL = {"input": ["text"], "contextWindow": 128000, "maxTokens": 16384}
+# Pi 1.1.0 does not catalog Gemini 4 / Helium. Leave `reasoning` unset: those
+# models reject a thinking token budget with HTTP 400. Vision is required for
+# scanned PDFs and drawing sheets.
+UNKNOWN_MODEL = {
+    "input": ["text", "image"],
+    "contextWindow": 1048576,
+    "maxTokens": 65536,
+}
 NOTE = (
     "You are working on an engineering task. Your tools act on the task's Linux"
     " container, whose working directory is {workdir}; it has no internet"
-    " access. Read the whole instruction and the files it points to, put every"
-    " deliverable exactly where and in the format the instruction asks, and"
-    " check what you wrote. When you are done, reply with a short summary of"
-    " what you delivered and where."
+    " access.\n"
+    "Work in this order:\n"
+    "1. Inventory the workspace. List files. Read the instruction and any"
+    " task.md or brief first. Identify which documents govern, and treat"
+    " superseded, cancelled, or non-adopted revisions as traps.\n"
+    "2. Read drawings, scans, and image-only PDFs as pictures. Empty text"
+    " extraction does not mean the sheet is blank. Cross-check drawings"
+    " against schedules and specs before you compute.\n"
+    "3. If MCP or office apps are present (mail, documents, spreadsheets,"
+    " CAD, trackers), use them. Some tasks grade app state, not only files.\n"
+    "4. Write a first COMPLETE deliverable early, at the exact path and"
+    " format the instruction names. An imperfect early package beats a"
+    " missing file. Never leave TBD, TBA, NaN, Inf, or other placeholders in"
+    " scored numeric cells.\n"
+    "5. Recompute the numbers you report from the plan itself. Keep tables"
+    " consistent with each other. Cite document and clause for every"
+    " requirement you apply.\n"
+    "6. Before you stop, confirm every required file exists, is non-empty,"
+    " and is in the declared format. If a late edit breaks a good file,"
+    " restore the last good version.\n"
+    "When you are done, reply with a short summary of what you delivered and"
+    " where."
+)
+FINISH_NOTE = (
+    "The previous pass ended without every required deliverable on disk."
+    " Write the missing files now, at the exact paths in the original"
+    " instruction, in the required format. Do not start new exploration."
+    " Missing paths:\n{missing}"
+)
+DELIVER_HINT = re.compile(
+    r"(?:write|deliverable|produce|save|export|hand back|submit).{0,120}?"
+    r"[`'\"]?((?:/[^`'\"\s]+)|(?:output/[^`'\"\s]+)|(?:[\w./-]+\."
+    r"(?:zip|csv|json|md|py|ifc|docx|xlsx|pdf)))[`'\"]?",
+    re.I | re.S,
+)
+ABS_FILE = re.compile(
+    r"(/(?:filesystem|app|workspace)[^\s`'\"\\)]+\."
+    r"(?:zip|csv|json|md|py|ifc|docx|xlsx|pdf))",
+    re.I,
 )
 TIME_NOTE = (
     " You have about {minutes} minutes in all; leave time to finish the"
     " deliverables."
 )
+
+
+def deliverable_paths(instruction: str, workdir: str) -> list[str]:
+  """Collects likely deliverable paths named in the task instruction.
+
+  Args:
+    instruction: Task prompt text.
+    workdir: Task container working directory.
+
+  Returns:
+    Unique absolute paths that look like required outputs.
+  """
+  found: list[str] = []
+  for match in list(DELIVER_HINT.finditer(instruction)) + list(
+      ABS_FILE.finditer(instruction)
+  ):
+    raw = match.group(1) if match.lastindex else match.group(0)
+    path = raw.strip().rstrip(".,;:)")
+    if not path:
+      continue
+    if not path.startswith("/"):
+      path = str(pathlib.PurePosixPath(workdir) / path)
+    if path not in found:
+      found.append(path)
+  return found
+
+
+async def missing_paths(
+    session: taskbridge.Session, paths: list[str]
+) -> list[str]:
+  """Returns instruction deliverable paths that are absent or empty.
+
+  Args:
+    session: Active task session.
+    paths: Candidate deliverable paths.
+
+  Returns:
+    Paths that could not be read or have size 0.
+  """
+  missing: list[str] = []
+  for path in paths:
+    try:
+      result = await session.read_result(path)
+    except taskbridge.TaskError:
+      missing.append(path)
+      continue
+    size = result.get("size") or 0
+    if not result.get("ok") or int(size) <= 0:
+      missing.append(path)
+  return missing
 
 
 def note(session: taskbridge.Session) -> str:
@@ -324,6 +417,26 @@ async def solve(session: taskbridge.Session) -> str:
           stop_before_sec=STOP_BEFORE_SEC,
           log_prefix="pi: ",
       )
+      wanted = deliverable_paths(session.instruction, session.workdir)
+      missing = await missing_paths(session, wanted) if wanted else []
+      # Relative names such as output/submission.zip can resolve to a guessed
+      # path. Re-run only when none of the candidate deliverables exist.
+      left = session.time_left()
+      if wanted and len(missing) == len(wanted) and (
+          left is None or left > FINISH_MIN_SEC
+      ):
+        await session.log(f"finish gate: missing {missing}")
+        finish = FINISH_NOTE.format(missing="\n".join(missing))
+        done = await taskbridge.run_process(
+            argv,
+            session,
+            env=env,
+            cwd=str(work),
+            on_line=run.on_line,
+            stdin=(session.instruction + "\n\n" + finish).encode(),
+            stop_before_sec=STOP_BEFORE_SEC,
+            log_prefix="pi-finish: ",
+        )
   if not run.replies:
     raise RuntimeError(
         f"pi exited with {done.code} before the model answered:"

@@ -1,0 +1,24 @@
+The EOR review correction deliverable for Fleet Data Center Increment 2 (Work Order 74213, BP-2 and BP-3) has been generated and verified at:
+
+- `/filesystem/dc_structural__eor_revision__blind/output/submission.zip` (35,989 bytes; 7 top-level files; 67,412 bytes uncompressed).
+
+### Contents Delivered
+
+1. **`disposition_register.csv`** (34 rows — 16 BP-2, 18 BP-3):
+   - **Void / non-actionable markups (12 total — 6 BP-2, 6 BP-3):** wrong registration discipline under FAR 52.236-25 (`EOR-2-015`, `EOR-3-016`, `EOR-3-018`); author absent from reviewer roster (`EOR-2-017`, `EOR-3-022`); unregistered Construction Representative (`EOR-2-027`); undated annotation under ER 1165-2-217 paragraph 4.7.1.5 (`EOR-2-019`, `EOR-3-020`); markup placed on a superseded submittal print under ERDC/ITL SR-21-6 Chapter 2 (`EOR-2-021`, `EOR-3-012`); and previously closed elevated comments from the 60% review under ER 1165-2-217 paragraph 5.9.1.2 (`EOR-2-033`, `EOR-3-036`, closed `CLOSED_ELEVATED`).
+   - **Directive comments incorporated:** all 6 valid directive comments in BP-2 and all 8 in BP-3, with full view-level (drawing-block-level) transitive cross-discipline sweeps (`EOR-2-004` sweeping 8 sheets across `E-`, `M-`, and `S-`; `EOR-3-004` sweeping 6 sheets across `A-`, `E-`, and `S-`) and added sheets (`S-202`, `M-503` in BP-2; `A-402`, `M-502` in BP-3).
+   - **Preferential comments (ER 1165-2-217 paragraph 5.8.5):** cost-optimal `CONCUR` on `EOR-2-013`, `EOR-2-029`, `EOR-2-031`, `EOR-3-028`, `EOR-3-032`, `EOR-3-034`; documented `NON_CONCUR` on `EOR-2-011` (saving $556.80) and `EOR-3-030` (avoiding a third BP-3 PDF bundle, saving $4,924.64).
+2. **`sheet_index.csv`** (56 rows — 31 BP-2, 25 BP-3): regenerated in A/E/C CAD Standard Release 6.2 (`ERDC/ITL SR-24-3`) Table 2-3 discipline order (`G-`, `GI`, `C-`, `S-` before `A-`, `M-`, `E-`, `T-`) with discipline general notes/legends placed first per Section 2.4.4.2 (`M-003`, `E-004`, `A-002`).
+3. **`revision_log.csv`** (33 rows — 16 BP-2, 17 BP-3): Amendment `0003` entries (`MARK` `3` on 14 replaced sheets, `1` on added sheets `S-202` and `M-503`, `DATE` `SEP 2026`, `OVERFLOW_OPTION` `2` with `ROW_POSITION = 9` on the 6 full 8-row BP-2 sheets); explicit no-revision-entry rows (`OVERFLOW_OPTION = NONE`) for pre-advertisement BP-3.
+4. **`issue_plan.csv`** (33 rows):
+   - **BP-2 (`AMENDMENT`, 3 intact-discipline bundles ≤ 50 MB / 50 sheets):** `74213Amend0003dwg1of3.pdf` (`GI/C-/E-`, 35.2 MB), `2of3` (`S-`, 38.3 MB), `3of3` (`M-`, 46.0 MB).
+   - **BP-3 (`PRE_ADVERTISEMENT_REISSUE`, 2 intact-discipline bundles):** `74213dwg1of2.pdf` (`GI/S-/M-/E-/T-`, 47.4 MB), `2of2` (`A-`, 43.8 MB).
+5. **`continuation_sheet.md`**: SF 30 Continuation Sheet for BP-2 Amendment `0003` (`74213Amend0003.pdf`) structured per FC 1-300-09N paragraph 18-5.1 and Figure 18-1 (including `DRAWING INDEX` `GI-001` and `DOCUMENT 00 01 15 LIST OF DRAWINGS` `1.2 Contract Drawings`), plus concise pre-advertisement statement for BP-3.
+6. **`constraint_register.xlsx`** (`CONSTRAINT REGISTER` tab, 100 verified governing requirement rows): excludes all cancelled, superseded, other-agency, and other-discipline documents; all 100 rows verified against their cited governing texts.
+7. **`design_basis.md`**: embeds the single required JSON block and all three evidence-backed narratives:
+   - **BP-2 (`AMENDMENT`, `0003`, Option 2 set-wide, 15-day backcheck, 14 production days, 1 delay day):** `$57,138.64` total (`bundles $14,400`, `sheets $19,678.64`, `added $12,800`, `revision marks $3,360`, `overflow $1,760` vs `$3,120` Option 1, `non-concurrence $2,400`, `delay $2,740`); re-issued title block defects `S-301` (`CHK_EQUALS_DRW`) and `E-501` (`SEAL_DISCIPLINE_MISMATCH`).
+   - **BP-3 (`PRE_ADVERTISEMENT_REISSUE`, `""`, `NONE`, 30-day pre-advertisement backcheck before controlling CO memo date `2026-11-09`, 12 production days, 0 delay days):** `$46,003.04` total (`bundles $9,600`, `sheets $21,203.04`, `added $12,800`, `revision marks $0`, `overflow $0`, `non-concurrence $2,400`, `delay $0`); re-issued title block defects `A-501` (`CHK_EQUALS_DES`) and `M-101` (`SEAL_DISCIPLINE_MISMATCH`).
+   - **Revision-graphics layers:** resolved via FC 1-300-09N paragraph `12-3.3.4` (`G-ANNO-REVC`, `G-ANNO-REVS` from A/E/C CAD Standard Release 6.2 Section 4.2.1 & Appendix A for pre-award Contract Drawings, as FC 1-300-09N paragraph `12-3.6.1` `Z-ANNO-*` applies solely to post-construction Record Drawings).
+
+### Verification Summary
+- Automated checks confirmed exact ZIP packaging, all CSV/XLSX/JSON schemas, cross-file sheet/comment consistency, zero placeholders, licensing compliance (maximum consecutive word overlap ≤ 10 words vs. 16-word hard limit), and per-document clause verification across all citations.

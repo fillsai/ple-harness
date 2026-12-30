@@ -1,9 +1,14 @@
-# pi-opus: Pi Coding Agent on Claude Opus 5.5
+# fillsai-pi-opus: Pi harness v1
 
 Wraps the open-source [Pi](https://github.com/badlogic/pi-mono) coding agent
 (`@earendil-works/pi-coding-agent`, pinned to `1.1.0`) on the Google-sponsored
-`google-cloud/claude-opus-5-5` model. `harness.py` and the TypeScript extension
+`google-cloud/gemini-4-neon` model. `harness.py` and the TypeScript extension
 `task-tools.ts` bridge Pi to the serve protocol.
+
+v1 keeps the official Pi loop and adds a process prompt (inventory, governing
+documents, vision, early complete package, file check) plus a finish pass if
+instruction-named deliverables are still missing. It does not embed task
+answers or grader code.
 
 ## How it works
 
